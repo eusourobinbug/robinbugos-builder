@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<!--
+  ROBIN BUG OS - INSTALADOR
+  BUG — O Fora da Lei do Código | Robin Bug — @eusourobinbug!
+
+  Instalador próprio, com as telas no estilo do Bug. Roda dentro do WinPE
+  (ambiente de boot do pendrive) no lugar do instalador da Microsoft.
+
+  Telas: 1) escolher o disco (a ÚNICA pergunta; abre direto nela)
+         2) instalando  3) pronto (ou erro, com opções).
+  Depois de escolher o disco, todo o resto é sozinho: partições, cópia,
+  inicialização, usuário, tema do Bug, runtimes e apps.
+
+  O que ele faz de verdade, em ordem:
+   a) diskpart  : apaga o disco escolhido e cria as partições
+                  (UEFI: EFI 300 MB + MSR 16 MB + Windows | BIOS: 1 partição ativa)
+   b) dism      : aplica o sources\install.esd do pendrive na partição
+   c) bcdboot   : cria a inicialização do Windows
+   d) unattend  : copia as respostas automáticas (usuário, tema...) para
+                  Windows\Panther, para o primeiro boot não perguntar nada.
+
+  Fora do WinPE (ex.: abrir com dois cliques no Windows) ele roda em
+  MODO DEMONSTRAÇÃO: mostra as telas e simula a instalação, sem tocar
+  em nenhum disco.
+-->
+<html lang="pt-BR">
+<head>
+<hta:application id="app" applicationname="RobinBugInstalador" border="none" caption="no"
+  showintaskbar="yes" singleinstance="yes" sysmenu="no" windowstate="maximize" scroll="no" icon="img/robinbug.ico">
+<meta charset="utf-8">
+<meta http-equiv="x-ua-compatible" content="ie=edge">
+<title>Robin Bug OS - Instalador</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070A12; color: #E8ECF5;
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+  #fundoA, #fundoB { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    background-size: cover; background-position: center; transition: opacity 1.2s; }
+  #fundoB { opacity: 0; }
+  #veu { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    background: linear-gradient(90deg, rgba(7,10,18,.95) 0%, rgba(7,10,18,.82) 48%, rgba(7,10,18,.35) 100%); }
+  #topo { position: absolute; left: 48px; top: 28px; right: 48px; }
+  .marca { font-size: 30px; font-weight: 700; letter-spacing: 2px; }
+  .marca span { color: #FF3B47; }
+  .persona { color: #3BB8FF; font-size: 15px; letter-spacing: 1px; }
+  #modo { position: absolute; right: 0; top: 6px; font-size: 13px; color: #FFD54F; border: 1px solid #FFD54F; padding: 4px 10px; display: none; }
+  .tela { position: absolute; left: 48px; top: 130px; bottom: 80px; width: 640px; max-width: 58%; display: none; overflow: auto; }
+  .tela.ativa { display: block; }
+  h1 { font-size: 40px; margin: 0 0 6px 0; font-weight: 700; line-height: 1.15; }
+  h2 { font-size: 26px; margin: 0 0 12px 0; font-weight: 600; }
+  p { font-size: 17px; line-height: 1.55; color: #C9D1E2; margin: 0 0 14px 0; }
+  .vermelho { color: #FF3B47; } .azul { color: #3BB8FF; }
+  .botoes { margin-top: 26px; }
+  button { font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 17px; padding: 12px 26px; margin: 0 12px 12px 0;
+    border: 2px solid #3BB8FF; background: #141C2E; color: #E8ECF5; cursor: pointer; }
+  button:hover, button:focus { background: #1E2A44; outline: none; border-color: #FFFFFF; }
+  button.principal { background: #C62828; border-color: #FF3B47; font-weight: 700; }
+  button.principal:hover, button.principal:focus { background: #E53935; }
+  button.discreto { border-color: #3A4766; font-size: 14px; padding: 8px 16px; }
+  button[disabled] { opacity: .4; cursor: default; }
+  .rosto { width: 120px; height: 120px; border-radius: 60px; border: 3px solid #3BB8FF; float: left; margin: 0 22px 10px 0; }
+  .disco { border: 2px solid #24304A; background: rgba(14,20,34,.92); padding: 14px 18px; margin: 0 0 10px 0; cursor: pointer; }
+  .disco:hover { border-color: #3BB8FF; }
+  .disco.escolhido { border-color: #FF3B47; background: rgba(60,14,20,.85); }
+  .disco b { font-size: 18px; }
+  .disco .info { color: #9AA6BF; font-size: 14px; margin-top: 2px; }
+  .selo { display: inline-block; font-size: 12px; padding: 2px 8px; margin-left: 8px; border: 1px solid #FFD54F; color: #FFD54F; }
+  .alerta { border-left: 4px solid #FF3B47; background: rgba(14,20,34,.92); padding: 14px 18px; margin: 14px 0; }
+  .alerta p { margin: 0; }
+  #frase { font-size: 30px; font-weight: 600; min-height: 84px; color: #FFFFFF; }
+  .barra { height: 14px; background: rgba(255,255,255,.12); margin: 18px 0 8px 0; }
+  .barra div { height: 14px; width: 0%; background: #3BB8FF; transition: width .6s; }
+  #pct { font-size: 15px; color: #9AA6BF; font-family: Consolas, "Courier New", monospace; }
+  ol.etapas { list-style: none; padding: 0; margin: 22px 0 0 0; }
+  ol.etapas li { font-size: 16px; color: #6F7C99; padding: 5px 0; }
+  ol.etapas li.feita { color: #4ADE80; }
+  ol.etapas li.agora { color: #FFFFFF; font-weight: 600; }
+  ol.etapas li:before { content: "\25CB  "; }
+  ol.etapas li.feita:before { content: "\2714  "; }
+  ol.etapas li.agora:before { content: "\25B6  "; color: #FF3B47; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 13px; background: #05070D; border: 1px solid #24304A;
+    padding: 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; color: #9AA6BF; }
+  #rodape { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 48px; font-size: 14px; color: #9AA6BF;
+    background: #070A12; border-top: 1px solid #1C2540; }
+  #rodape b { color: #3BB8FF; }
+  #rodape .dir { float: right; font-style: italic; color: #FF6B6B; }
+</style>
+</head>
+<body>
+<div id="fundoA"></div><div id="fundoB"></div><div id="veu"></div>
+
+<div id="topo">
+  <div class="marca">ROBIN <span>BUG</span> OS</div>
+  <div class="persona">BUG — O Fora da Lei do Código</div>
+  <div id="modo">MODO DEMONSTRAÇÃO — nenhum disco será alterado</div>
+</div>
+
+<!-- 1) ESCOLHER O DISCO (abre direto aqui) -->
+<div class="tela ativa" id="t-disco">
+  <h1>Onde o Bug vai morar?</h1>
+  <p class="azul">Escolha o disco e pode ir pegar um café. O resto é comigo.</p>
+  <div id="listaDiscos"><p>Procurando discos...</p></div>
+  <div class="alerta"><p><b class="vermelho">Tudo no disco escolhido será apagado.</b> Fotos, jogos, documentos e outros
+     sistemas. Precisa manter outras partições? Use o <b>instalador da Microsoft</b> aqui embaixo.</p></div>
+  <div class="botoes">
+    <button class="principal" id="b-instalar" disabled onclick="instalar()">Escolha um disco acima</button>
+    <button onclick="listarDiscos()">Atualizar lista</button>
+  </div>
+  <div class="botoes">
+    <button class="discreto" onclick="instaladorMicrosoft()">Instalador da Microsoft</button>
+    <button class="discreto" onclick="desligar(false)">Reiniciar</button>
+    <button class="discreto" onclick="desligar(true)">Desligar</button>
+    <button class="discreto" onclick="abrirPrompt()">Prompt de comando</button>
+  </div>
+</div>
+
+<!-- 2) INSTALANDO -->
+<div class="tela" id="t-instalando">
+  <div id="frase">Instalando o Windows mais leve da quebrada...</div>
+  <div class="barra"><div id="barra"></div></div>
+  <div id="pct">0%</div>
+  <ol class="etapas">
+    <li id="e1">Preparando o disco</li>
+    <li id="e2">Copiando o Windows (a parte mais demorada)</li>
+    <li id="e3">Criando a inicialização</li>
+    <li id="e4">Deixando tudo no estilo Robin Bug</li>
+  </ol>
+  <p style="margin-top:22px">Não desligue o PC. Pode ir pegar aquele café. &#9749;</p>
+</div>
+
+<!-- 3) PRONTO -->
+<div class="tela" id="t-pronto">
+  <img class="rosto" src="img/perfil.png" alt="">
+  <h1>Missão cumprida! &#127881;</h1>
+  <p class="azul">O Robin Bug OS está instalado.</p>
+  <p style="clear:both"><b>Tire o pendrive</b> agora. O PC reinicia sozinho em <b id="contagem" class="vermelho">15</b> segundos.</p>
+  <p>Na primeira inicialização o Windows termina de se arrumar sozinho: instala os runtimes de jogos, o
+     <b class="azul">Robin Bug Browser</b> e o <b class="azul">BugTorrent</b> (uns minutos, pode reiniciar mais uma vez)
+     e já entra no usuário <b>Robin Bug OS</b> com o tema do Bug. Sem perguntas.</p>
+  <div class="botoes">
+    <button class="principal" onclick="desligar(false)">Reiniciar agora</button>
+    <button onclick="pararContagem()">Esperar</button>
+  </div>
+</div>
+
+<!-- ERRO -->
+<div class="tela" id="t-erro">
+  <h2>Deu BUG. <span class="vermelho">Literalmente.</span></h2>
+  <p>Assumo a responsabilidade: o nome é BUG mesmo. A etapa <b id="erroEtapa" class="vermelho"></b> falhou.</p>
+  <pre id="erroLog"></pre>
+  <p>Tire uma foto desta tela e mande para <b class="azul">@eusourobinbug</b> que a gente resolve.</p>
+  <div class="botoes">
+    <button class="principal" onclick="irPara('t-disco')">Tentar de novo</button>
+    <button onclick="instaladorMicrosoft()">Usar o instalador da Microsoft</button>
+    <button onclick="abrirPrompt()">Prompt de comando</button>
+  </div>
+</div>
+
+<div id="rodape"><b>Robin Bug — @eusourobinbug!</b> &#127917;&#127993; <span class="dir">“Meu plano maligno? Você não pagar nada.”</span></div>
+
+<script type="text/javascript">
+// =============================================================================
+//  CONFIGURAÇÃO E AMBIENTE
+// =============================================================================
+var sh = new ActiveXObject("WScript.Shell");
+var fso = new ActiveXObject("Scripting.FileSystemObject");
+var pasta = fso.GetParentFolderName(decodeURIComponent(document.location.pathname.replace(/^\//, ""))).replace(/\//g, "\\");
+var noWinPE = (sh.ExpandEnvironmentStrings("%SystemDrive%").toUpperCase() === "X:");
+var DEMO = !noWinPE;
+var tmp = DEMO ? sh.ExpandEnvironmentStrings("%TEMP%") + "\\robinbug-instalador" : "X:\\RobinBug\\tmp";
+if (!fso.FolderExists(tmp)) fso.CreateFolder(tmp);
+
+var fotos = [];
+for (var i = 1; i <= 12; i++) fotos.push("img/robinbug-" + (i < 10 ? "0" + i : i) + ".jpg");
+
+var frases = [
+  "Instalando o Windows mais leve da quebrada...",
+  "Removendo propaganda que você nem pediu.",
+  "Expulsando o Edge... sem ressentimentos.",
+  "Colocando o Copilot pra dormir. Shhh.",
+  "Telemetria? Aqui não, parceiro.",
+  "Liberando os FPS que estavam escondidos.",
+  "Calibrando a mira do seu mouse.",
+  "Dando um café pro processador.",
+  "Ensinando o Windows a não fazer perguntas.",
+  "Se der erro, o nome é BUG mesmo.",
+  "Tem um problema chato? Chega mais, cúmplice.",
+  "Meu plano maligno? Você não pagar nada.",
+  "Quase lá... o Bug só está terminando o café."
+];
+
+var discoEscolhido = null;
+var midia = null;          // letra do pendrive (onde está sources\install.esd)
+
+// =============================================================================
+//  TELAS E FUNDO
+// =============================================================================
+function irPara(id) {
+  var telas = document.querySelectorAll(".tela");
+  for (var i = 0; i < telas.length; i++) telas[i].className = "tela";
+  document.getElementById(id).className = "tela ativa";
+  if (id === "t-disco") listarDiscos();
+}
+
+var fotoAtual = 0, frente = "fundoA";
+function trocarFundo() {
+  fotoAtual = (fotoAtual + 1) % fotos.length;
+  var tras = frente === "fundoA" ? "fundoB" : "fundoA";
+  document.getElementById(tras).style.backgroundImage = "url('" + fotos[fotoAtual] + "')";
+  document.getElementById(tras).style.opacity = 1;
+  document.getElementById(frente).style.opacity = 0;
+  frente = tras;
+}
+
+// =============================================================================
+//  COMANDOS
+// =============================================================================
+function rodar(cmd, espera) {
+  // Roda um comando escondido. Com espera=true, trava até terminar e devolve o código.
+  return sh.Run('cmd.exe /c ' + cmd, 0, espera === true);
+}
+
+function rodarAssincrono(cmd, nome) {
+  // Roda em segundo plano gravando a saída em <nome>.log e o código em <nome>.fim
+  var log = tmp + "\\" + nome + ".log", fim = tmp + "\\" + nome + ".fim";
+  if (fso.FileExists(fim)) fso.DeleteFile(fim, true);
+  sh.Run('cmd.exe /v:on /c "' + cmd + ' > "' + log + '" 2>&1 & echo !errorlevel!> "' + fim + '""', 0, false);
+  return { log: log, fim: fim };
+}
+
+function lerArquivo(caminho) {
+  try {
+    if (!fso.FileExists(caminho)) return "";
+    var f = fso.OpenTextFile(caminho, 1, false, -2);
+    var t = f.AtEndOfStream ? "" : f.ReadAll(); f.Close(); return t;
+  } catch (e) { return ""; }
+}
+
+function escrever(caminho, texto) {
+  var f = fso.CreateTextFile(caminho, true, false); f.Write(texto); f.Close();
+}
+
+function firmwareUEFI() {
+  // No WinPE: HKLM\System\CurrentControlSet\Control\PEFirmwareType = 2 (UEFI) ou 1 (BIOS)
+  try { return sh.RegRead("HKLM\\System\\CurrentControlSet\\Control\\PEFirmwareType") == 2; } catch (e) { return true; }
+}
+
+function letraLivre(preferidas) {
+  for (var i = 0; i < preferidas.length; i++) if (!fso.DriveExists(preferidas[i])) return preferidas[i];
+  return null;
+}
+
+// =============================================================================
+//  DISCOS
+// =============================================================================
+function acharMidia() {
+  var letras = "CDEFGHIJKLMNOPQRSTUVWYZ";
+  for (var i = 0; i < letras.length; i++) {
+    var l = letras.charAt(i);
+    if (fso.FileExists(l + ":\\sources\\install.esd") || fso.FileExists(l + ":\\sources\\install.wim")) return l;
+  }
+  return null;
+}
+
+function discoDaMidia(wmi) {
+  if (!midia) return -1;
+  try {
+    var parts = new Enumerator(wmi.ExecQuery("ASSOCIATORS OF {Win32_LogicalDisk.DeviceID='" + midia + ":'} WHERE AssocClass=Win32_LogicalDiskToPartition"));
+    for (; !parts.atEnd(); parts.moveNext()) {
+      var p = parts.item();
+      var dds = new Enumerator(wmi.ExecQuery("ASSOCIATORS OF {Win32_DiskPartition.DeviceID='" + p.DeviceID + "'} WHERE AssocClass=Win32_DiskDriveToDiskPartition"));
+      for (; !dds.atEnd(); dds.moveNext()) return dds.item().Index;
+    }
+  } catch (e) { }
+  return -1;
+}
+
+// Lê "list disk" do diskpart (funciona em inglês e em português).
+function discosPeloDiskpart() {
+  var tmp = sh.ExpandEnvironmentStrings("%TEMP%");
+  var scr = tmp + "\\rb_listdisk.txt", out = tmp + "\\rb_listdisk.log";
+  var f = fso.CreateTextFile(scr, true); f.WriteLine("list disk"); f.Close();
+  sh.Run('cmd.exe /c diskpart /s "' + scr + '" > "' + out + '" 2>&1', 0, true);
+  var txt = fso.FileExists(out) ? fso.OpenTextFile(out, 1).ReadAll() : "";
+  var mult = { TB: 1024, GB: 1, MB: 1 / 1024, KB: 1 / 1048576, B: 0 };
+  var linhas = txt.split(/\r?\n/), res = [];
+  for (var i = 0; i < linhas.length; i++) {
+    var m = /^\s*\*?\s*(?:Disk|Disco)\s+(\d+)\s+.*?(\d+)\s+(TB|GB|MB|KB|B)\s+\d+\s+(?:TB|GB|MB|KB|B)/.exec(linhas[i]);
+    if (!m) continue;
+    var gb = Math.round(Number(m[2]) * mult[m[3]]);
+    if (gb < 1) continue;
+    res.push({ indice: Number(m[1]), modelo: "Disco (confira pelo tamanho — o pendrive pode aparecer aqui)", gb: gb, tipo: "diskpart", usb: false });
+  }
+  return res;
+}
+
+function listarDiscos() {
+  var lista = document.getElementById("listaDiscos");
+  discoEscolhido = null; var bi = document.getElementById("b-instalar"); bi.disabled = true; bi.innerHTML = "Escolha um disco acima";
+  var discos = [];
+  if (DEMO) {
+    discos = [
+      { indice: 0, modelo: "SSD NVMe de exemplo (demonstração)", gb: 476, tipo: "SCSI", usb: false },
+      { indice: 1, modelo: "HD de exemplo (demonstração)", gb: 931, tipo: "IDE", usb: false },
+      { indice: 2, modelo: "Pendrive de exemplo (demonstração)", gb: 29, tipo: "USB", usb: true }
+    ];
+  } else {
+    midia = acharMidia();
+    var erroWmi = "";
+    try {
+      // No modo IE=edge o GetObject não existe; o SWbemLocator faz o mesmo papel.
+      var wmi = new ActiveXObject("WbemScripting.SWbemLocator").ConnectServer(".", "root\\cimv2");
+      var ignorar = discoDaMidia(wmi);
+      var en = new Enumerator(wmi.ExecQuery("SELECT * FROM Win32_DiskDrive"));
+      for (; !en.atEnd(); en.moveNext()) {
+        var d = en.item();
+        if (d.Index == ignorar) continue;
+        var gb = d.Size ? Math.round(Number(d.Size) / 1073741824) : 0;
+        if (gb < 1) continue;
+        discos.push({ indice: d.Index, modelo: d.Model || "Disco", gb: gb, tipo: d.InterfaceType || "", usb: (d.InterfaceType === "USB") });
+      }
+    } catch (e) { erroWmi = e.message; discos = []; }
+    // Plano B: se o WMI falhar, pergunta ao diskpart.
+    if (!discos.length) {
+      try { discos = discosPeloDiskpart(); } catch (e2) { }
+      if (!discos.length && erroWmi) {
+        lista.innerHTML = "<p class='vermelho'>Não consegui listar os discos (" + erroWmi + ").</p>"; return;
+      }
+    }
+  }
+  discos.sort(function (a, b) { return a.indice - b.indice; });
+  if (!discos.length) {
+    lista.innerHTML = "<p class='vermelho'>Nenhum disco encontrado. Se for um notebook com Intel RST/VMD, desative o RAID/VMD na BIOS ou use o instalador da Microsoft para carregar o driver.</p>";
+    return;
+  }
+  var html = "";
+  for (var i = 0; i < discos.length; i++) {
+    var d = discos[i], pouco = d.gb < 40;
+    d.texto = "Disco " + d.indice + " — " + d.modelo + " (" + d.gb + " GB)";
+    html += "<div class='disco' id='d" + d.indice + "' onclick='escolherDisco(" + i + ")'><b>Disco " + d.indice + "</b> — " + d.modelo +
+            (d.usb ? "<span class='selo'>USB / externo</span>" : "") + (pouco ? "<span class='selo'>pequeno demais</span>" : "") +
+            "<div class='info'>" + d.gb + " GB · " + d.tipo + "</div></div>";
+  }
+  lista.innerHTML = html;
+  window._discos = discos;
+}
+
+function escolherDisco(i) {
+  var d = window._discos[i];
+  if (d.gb < 40) { alert("Esse disco é pequeno demais. O Robin Bug OS precisa de pelo menos 40 GB."); return; }
+  if (d.usb && !confirm("O Disco " + d.indice + " é USB/externo. Tem certeza de que quer instalar o Windows nele?")) return;
+  var els = document.querySelectorAll(".disco");
+  for (var k = 0; k < els.length; k++) els[k].className = "disco";
+  document.getElementById("d" + d.indice).className = "disco escolhido";
+  discoEscolhido = d;
+  var b = document.getElementById("b-instalar");
+  b.disabled = false;
+  b.innerHTML = "Apagar o Disco " + d.indice + " e instalar &#9654;";
+  b.focus();
+}
+
+// =============================================================================
+//  INSTALAÇÃO
+// =============================================================================
+var relogioFrase = null, etapaAtual = 0;
+
+function marcarEtapa(n) {
+  for (var i = 1; i <= 4; i++) document.getElementById("e" + i).className = (i < n ? "feita" : (i === n ? "agora" : ""));
+  etapaAtual = n;
+}
+
+function progresso(pct) {
+  pct = Math.max(0, Math.min(100, pct));
+  document.getElementById("barra").style.width = pct + "%";
+  document.getElementById("pct").innerText = pct.toFixed(0) + "%";
+}
+
+function falhar(etapa, log) {
+  clearInterval(relogioFrase);
+  document.getElementById("erroEtapa").innerText = etapa;
+  document.getElementById("erroLog").innerText = log ? log.slice(-1500) : "(sem detalhes)";
+  irPara("t-erro");
+}
+
+function esperar(job, aoAndar, aoTerminar) {
+  var t = setInterval(function () {
+    if (aoAndar) aoAndar(lerArquivo(job.log));
+    if (fso.FileExists(job.fim)) {
+      var codigo = parseInt(lerArquivo(job.fim), 10);
+      if (isNaN(codigo)) return;   // ainda gravando
+      clearInterval(t);
+      aoTerminar(codigo, lerArquivo(job.log));
+    }
+  }, 1000);
+}
+
+function instalar() {
+  irPara("t-instalando");
+  var n = 0;
+  relogioFrase = setInterval(function () {
+    n = (n + 1) % frases.length;
+    document.getElementById("frase").innerText = frases[n];
+    trocarFundo();
+  }, 5000);
+  if (DEMO) { simular(); return; }
+
+  midia = midia || acharMidia();
+  if (!midia) { falhar("Achar o pendrive", "Não encontrei sources\\install.esd em nenhuma unidade."); return; }
+  var img = fso.FileExists(midia + ":\\sources\\install.esd") ? midia + ":\\sources\\install.esd" : midia + ":\\sources\\install.wim";
+  var uefi = firmwareUEFI();
+  var W = letraLivre(["W", "V", "U", "T"]), S = letraLivre(["S", "R", "Q", "P"]);
+  if (!W || !S) { falhar("Escolher letras", "Não há letras de unidade livres."); return; }
+
+  // a) Partições
+  marcarEtapa(1); progresso(2);
+  var dp = "select disk " + discoEscolhido.indice + "\r\nclean\r\n";
+  if (uefi) {
+    dp += "convert gpt\r\ncreate partition efi size=300\r\nformat quick fs=fat32 label=\"Sistema\"\r\nassign letter=" + S + "\r\n" +
+          "create partition msr size=16\r\ncreate partition primary\r\nformat quick fs=ntfs label=\"Robin Bug OS\"\r\nassign letter=" + W + "\r\n";
+  } else {
+    dp += "convert mbr\r\ncreate partition primary\r\nformat quick fs=ntfs label=\"Robin Bug OS\"\r\nactive\r\nassign letter=" + W + "\r\n";
+    S = W;
+  }
+  dp += "exit\r\n";
+  escrever(tmp + "\\particoes.txt", dp);
+  esperar(rodarAssincrono('diskpart /s "' + tmp + '\\particoes.txt"', "diskpart"), null, function (c, log) {
+    if (c !== 0 || !fso.DriveExists(W)) { falhar("Preparar o disco (diskpart)", log); return; }
+
+    // b) Copiar o Windows
+    marcarEtapa(2); progresso(5);
+    var job = rodarAssincrono('dism /English /Apply-Image /ImageFile:"' + img + '" /Index:1 /ApplyDir:' + W + ':\\', "dism");
+    esperar(job, function (log) {
+      var m = log.match(/(\d{1,3}(?:\.\d)?)%/g);
+      if (m) progresso(5 + parseFloat(m[m.length - 1]) * 0.85);
+    }, function (c, log) {
+      if (c !== 0) { falhar("Copiar o Windows (dism)", log); return; }
+
+      // c) Inicialização
+      marcarEtapa(3); progresso(92);
+      var bcd = W + ':\\Windows\\System32\\bcdboot.exe ' + W + ':\\Windows /s ' + S + ': /f ' + (uefi ? "UEFI" : "BIOS") + ' /l pt-BR';
+      esperar(rodarAssincrono(bcd, "bcdboot"), null, function (c2, log2) {
+        if (c2 !== 0) { falhar("Criar a inicialização (bcdboot)", log2); return; }
+
+        // d) Respostas automáticas para o primeiro boot
+        marcarEtapa(4); progresso(97);
+        try {
+          var panther = W + ":\\Windows\\Panther";
+          if (!fso.FolderExists(panther)) fso.CreateFolder(panther);
+          var fonte = fso.FileExists(pasta + "\\unattend.xml") ? pasta + "\\unattend.xml" : midia + ":\\autounattend.xml";
+          fso.CopyFile(fonte, panther + "\\unattend.xml", true);
+        } catch (e) { falhar("Copiar as respostas automáticas", e.message); return; }
+        terminar();
+      });
+    });
+  });
+}
+
+function simular() {
+  // Modo demonstração: só anima as etapas.
+  var pct = 0;
+  marcarEtapa(1);
+  var t = setInterval(function () {
+    pct += 1.5;
+    if (pct > 5 && etapaAtual < 2) marcarEtapa(2);
+    if (pct > 90 && etapaAtual < 3) marcarEtapa(3);
+    if (pct > 96 && etapaAtual < 4) marcarEtapa(4);
+    progresso(pct);
+    if (pct >= 100) { clearInterval(t); terminar(); }
+  }, 400);
+}
+
+var relogioFim = null;
+function terminar() {
+  clearInterval(relogioFrase);
+  marcarEtapa(5); progresso(100);
+  irPara("t-pronto");
+  var s = 15;
+  relogioFim = setInterval(function () {
+    s--; document.getElementById("contagem").innerText = s;
+    if (s <= 0) { clearInterval(relogioFim); desligar(false); }
+  }, 1000);
+}
+function pararContagem() { clearInterval(relogioFim); document.getElementById("contagem").innerText = "--"; }
+
+// =============================================================================
+//  SAÍDAS
+// =============================================================================
+function desligar(desligarPC) {
+  if (DEMO) { alert("[demonstração] Aqui o PC " + (desligarPC ? "desligaria." : "reiniciaria.")); return; }
+  rodar("wpeutil " + (desligarPC ? "shutdown" : "reboot"), false);
+}
+
+function abrirPrompt() { sh.Run("cmd.exe", 1, false); }
+
+function instaladorMicrosoft() {
+  if (DEMO) { alert("[demonstração] Aqui abriria o instalador da Microsoft (sources\\setup.exe)."); return; }
+  midia = midia || acharMidia();
+  if (!midia) { alert("Não encontrei o pendrive."); return; }
+  sh.Run('"' + midia + ':\\sources\\setup.exe"', 1, false);
+}
+
+// =============================================================================
+//  INÍCIO
+// =============================================================================
+window.onload = function () {
+  // No modo IE moderno o mshta ignora windowstate=maximize; então ocupamos a tela na mão.
+  try { window.moveTo(0, 0); window.resizeTo(screen.width, screen.height); } catch (e) { }
+  document.getElementById("fundoA").style.backgroundImage = "url('" + fotos[1] + "')";
+  fotoAtual = 1;
+  if (DEMO) document.getElementById("modo").style.display = "block";
+  setInterval(function () { if (etapaAtual === 0) trocarFundo(); }, 9000);
+  listarDiscos();
+};
+</script>
+</body>
+</html>

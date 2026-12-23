@@ -1,0 +1,14 @@
+*.iso
+*.wim
+*.esd
+oscdimg.exe
+OpenShellSetup.exe
+Builder/recursos/runtimes/
+Builder/recursos/apps/*.exe
+Robin Bug Central.exe
+logs/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

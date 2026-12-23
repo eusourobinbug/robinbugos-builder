@@ -1,0 +1,64 @@
+; ============================================================================
+;  ROBIN BUG OS - tema do Windows
+;  Modo escuro, cor de destaque vermelha e papel de parede em apresentação
+;  (troca de foto a cada 10 minutos, em ordem aleatória).
+;  Robin Bug — @eusourobinbug!
+; ============================================================================
+[Theme]
+DisplayName=Robin Bug OS
+
+[Control Panel\Desktop]
+Wallpaper=C:\Windows\Web\Wallpaper\RobinBug\robinbug-02.jpg
+WallpaperStyle=10
+TileWallpaper=0
+Pattern=
+
+[Slideshow]
+Interval=600000
+Shuffle=1
+ImagesRootPath=C:\Windows\Web\Wallpaper\RobinBug
+
+[VisualStyles]
+Path=%SystemRoot%\resources\themes\Aero\Aero.msstyles
+ColorStyle=NormalColor
+Size=NormalSize
+AutoColorization=0
+ColorizationColor=0XC4E81123
+SystemMode=Dark
+AppMode=Dark
+
+; Ponteiros do mouse do Bug (seta vermelha neon, mira de FPS, anel girando).
+; Os que não foram redesenhados usam os pretos do próprio Windows.
+[Control Panel\Cursors]
+DefaultValue=Robin Bug OS
+Arrow=%SystemRoot%\Cursors\RobinBug\seta.cur
+Help=%SystemRoot%\Cursors\RobinBug\ajuda.cur
+AppStarting=%SystemRoot%\Cursors\RobinBug\trabalhando.ani
+Wait=%SystemRoot%\Cursors\RobinBug\ocupado.ani
+Crosshair=%SystemRoot%\Cursors\RobinBug\mira.cur
+IBeam=%SystemRoot%\Cursors\RobinBug\texto.cur
+NWPen=%SystemRoot%\Cursors\pen_r.cur
+No=%SystemRoot%\Cursors\RobinBug\proibido.cur
+SizeNS=%SystemRoot%\Cursors\RobinBug\redimensionar-vertical.cur
+SizeWE=%SystemRoot%\Cursors\RobinBug\redimensionar-horizontal.cur
+SizeNWSE=%SystemRoot%\Cursors\RobinBug\redimensionar-diagonal1.cur
+SizeNESW=%SystemRoot%\Cursors\RobinBug\redimensionar-diagonal2.cur
+SizeAll=%SystemRoot%\Cursors\RobinBug\mover.cur
+UpArrow=%SystemRoot%\Cursors\up_r.cur
+Hand=%SystemRoot%\Cursors\RobinBug\mao.cur
+Pin=%SystemRoot%\Cursors\pin_r.cur
+Person=%SystemRoot%\Cursors\person_r.cur
+
+; Ícones da Área de Trabalho: Este Computador (QG do Bug) e Lixeira.
+[CLSID\{20D04FE0-3AEA-1069-A2D8-08002B30309D}\DefaultIcon]
+DefaultValue=%SystemRoot%\Resources\Themes\RobinBug\este-pc.ico
+
+[CLSID\{645FF040-5081-101B-9F08-00AA002F954E}\DefaultIcon]
+Full=%SystemRoot%\Resources\Themes\RobinBug\lixeira-cheia.ico,0
+Empty=%SystemRoot%\Resources\Themes\RobinBug\lixeira-vazia.ico,0
+
+[CLSID\{59031A47-3F72-44A7-89C5-5595FE6B30EE}\DefaultIcon]
+DefaultValue=%SystemRoot%\Resources\Themes\RobinBug\pasta.ico
+
+[MasterThemeSelector]
+MTSM=RJSPBS

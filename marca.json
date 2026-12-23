@@ -1,0 +1,21 @@
+{
+    "Produto": "Robin Bug OS",
+    "Personagem": "BUG — O Fora da Lei do Código",
+    "Assinatura": "Robin Bug — @eusourobinbug! 🎭🏹",
+    "Bordao": "Meu plano maligno? Você não pagar nada.",
+    "Arroba": "@eusourobinbug",
+    "Redes": [
+        { "Nome": "YouTube",   "Link": "https://www.youtube.com/@eusourobinbug" },
+        { "Nome": "Instagram", "Link": "https://www.instagram.com/eusourobinbug" },
+        { "Nome": "TikTok",    "Link": "https://www.tiktok.com/@eusourobinbug" },
+        { "Nome": "Facebook",  "Link": "https://www.facebook.com/profile.php?id=61597163637330" },
+        { "Nome": "Kwai",      "Link": "https://www.kwai.com/@eusourobinbug" },
+        { "Nome": "X",         "Link": "https://x.com/eusourobinbug" }
+    ],
+    "Comunidades": [
+        { "Nome": "Reddit",  "Link": "https://www.reddit.com/user/eusourobinbug" },
+        { "Nome": "Discord", "Link": "" },
+        { "Nome": "GitHub",  "Link": "https://github.com/eusourobinbug" },
+        { "Nome": "TabNews", "Link": "https://www.tabnews.com.br/eusourobinbug" }
+    ]
+}
